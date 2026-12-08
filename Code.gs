@@ -1,3 +1,4 @@
+
 /**
  * ==============================================================
  *  BACKEND NHẬN BÀI DỰ THI — Google Apps Script
@@ -42,9 +43,9 @@
  * ==============================================================
  */
 
-const SHEET_ID = '1oZwEdTrl_NDaeH5vbrAhRop13_coZyNKbLhjXL9n0u4';
+const SHEET_ID = '1Fm2MiD7sIfO3PevxoSr_ow6si5gRUDJQdu05NhAd_Js';
 const SETTINGS_SHEET_NAME = 'CaiDat'; // tab chứa danh sách cuộc thi (tự tạo)
-const FOLDER_ID = '1w4QAeUANi9_M0e8kjGbAjgSmYwPaOPNU'; // thư mục CHA chứa các thư mục con của từng cuộc thi
+const FOLDER_ID = '1EUJazx4qMg1TFebcA1Wa1yPGZmZrUoZS'; // thư mục CHA chứa các thư mục con của từng cuộc thi
 const ADMIN_PASSWORD = '1231987';
 
 const DATA_HEADER = ['Stt', 'Họ và tên', 'Link file', 'Thời gian nộp'];
