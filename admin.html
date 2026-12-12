@@ -812,7 +812,8 @@
   async function buildExcelFromTemplate(entries, contestName){
     const T = XLSX_TEMPLATE;
     const FONT = 'Times New Roman';
-    const ROW_H = 18.75;                       // chiều cao 1 dòng (pt) theo mẫu
+    const ROW_H = 24;                          // chiều cao các dòng từ dòng 8 trở xuống (pt)
+    const LINE_H = 18.75;                      // chiều cao mỗi dòng chữ khi ô xuống dòng
     const thin = { style:'thin' };
     const allBorders = { top:thin, left:thin, bottom:thin, right:thin };
     const f = (bold) => ({ name:FONT, size:14, bold: !!bold });
@@ -842,7 +843,7 @@
     ws.getColumn(4).width = 24.28515625;
 
     // ---- Chiều cao dòng theo mẫu ----
-    [[1,21],[2,21],[3,ROW_H],[4,35.25],[5,ROW_H],[6,ROW_H],[7,50.25]].forEach(([r,h]) => { ws.getRow(r).height = h; });
+    [[1,21],[2,21],[3,18.75],[4,35.25],[5,18.75],[6,18.75],[7,50.25]].forEach(([r,h]) => { ws.getRow(r).height = h; });
 
     // ---- Quốc hiệu / tên đơn vị ----
     ws.mergeCells('A1:B1'); ws.mergeCells('C1:D1'); ws.mergeCells('A2:B2'); ws.mergeCells('C2:D2');
@@ -857,7 +858,7 @@
     const nameUp = (contestName || '').toUpperCase();
     const line2 = (T.titleLine2 + ' ' + nameUp).trim();
     const titleLines = Math.max(1, Math.ceil(line2.length / 75));   // ước lượng số dòng khi tên dài
-    ws.getRow(5).height = ROW_H + (titleLines - 1) * ROW_H;
+    ws.getRow(5).height = 18.75 + (titleLines - 1) * LINE_H;
     const tc = ws.getCell('A4');
     tc.value = T.titleLine1 + '\n' + line2;
     tc.font = f(true);
@@ -877,7 +878,7 @@
       const name = en.fullName || '';
       const linesC = Math.max(1, Math.ceil(url.length / 38));
       const linesB = Math.max(1, Math.ceil(name.length / 40));
-      ws.getRow(r).height = ROW_H * Math.max(linesC, linesB);
+      ws.getRow(r).height = Math.max(ROW_H, LINE_H * Math.max(linesC, linesB));
 
       const a = ws.getCell(r, 1); a.value = en.stt;  a.font = f(false); a.border = allBorders;
       a.alignment = { horizontal:'center', vertical:'middle' };
