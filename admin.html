@@ -239,6 +239,7 @@
       <span id="loadEntriesLabel">XEM DANH SÁCH</span>
     </button>
     <button class="btn btn-secondary" id="exportBtn" style="flex:1" disabled>TẢI CSV</button>
+    <button class="btn btn-secondary" id="exportXlsxBtn" style="flex:1" disabled>TẢI EXCEL (A4)</button>
   </div>
 
   <div class="msg" id="entriesMsg"></div>
@@ -291,6 +292,7 @@
   const loadEntriesBtn = document.getElementById('loadEntriesBtn');
   const loadEntriesLabel = document.getElementById('loadEntriesLabel');
   const exportBtn = document.getElementById('exportBtn');
+  const exportXlsxBtn = document.getElementById('exportXlsxBtn');
   const entriesMsg = document.getElementById('entriesMsg');
   const entriesWrap = document.getElementById('entriesWrap');
   const entriesBody = document.getElementById('entriesBody');
@@ -669,7 +671,7 @@
     entriesWrap.style.display = 'none';
     entriesMsg.style.display = 'none';
     currentEntries = [];
-    exportBtn.disabled = true;
+    exportBtn.disabled = true; exportXlsxBtn.disabled = true;
     loadEntries();
     window.scrollTo({ top: document.getElementById('activeContestNote').offsetTop - 20, behavior: 'smooth' });
   }
@@ -680,7 +682,7 @@
 
     if(entries.length === 0){
       entriesWrap.innerHTML = '<div class="entries-empty">Chưa có bài dự thi nào.</div>';
-      exportBtn.disabled = true;
+      exportBtn.disabled = true; exportXlsxBtn.disabled = true;
       return;
     }
 
@@ -696,7 +698,7 @@
       entriesBody.appendChild(tr);
     });
 
-    exportBtn.disabled = false;
+    exportBtn.disabled = false; exportXlsxBtn.disabled = false;
   }
 
   async function loadEntries(){
@@ -791,6 +793,167 @@
     a.download = 'danh-sach-bai-du-thi.csv';
     a.click();
     URL.revokeObjectURL(url);
+  });
+  // ====================== XUẤT EXCEL THEO FILE MẪU (A4, .xlsx) ======================
+  // Mẫu gốc: DANH_SÁCH_TỔNG_HỢP_CÁC_CUỘC_THI.xlsx — chỉ cần sửa chữ ở đây nếu đổi đơn vị / người lập.
+  const XLSX_TEMPLATE = {
+    orgLine1: 'ĐẢNG UỶ TRƯỜNG TH&THCS RẠCH CHÈO',
+    orgLine2: 'CHI BỘ TIỂU HỌC',
+    nationLine1: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM',
+    nationLine2: 'Độc lập - Tự do - Hạnh phúc',
+    titleLine1: 'DANH SÁCH',
+    titleLine2: 'ĐẢNG VIÊN THAM GIA CUỘC THI:',
+    signerTitle: 'NGƯỜI LẬP DANH SÁCH',
+    signerName: 'VÕ VĂN BÉ'
+  };
+  // Ảnh PNG đen 4x2 px, kéo giãn để làm 2 đường gạch dưới tiêu đề như file mẫu
+  const LINE_PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAEElEQVR4nGNgYGD4j4ZRBQB7pgf5fzpslgAAAABJRU5ErkJggg==';
+
+  async function buildExcelFromTemplate(entries, contestName){
+    const T = XLSX_TEMPLATE;
+    const FONT = 'Times New Roman';
+    const ROW_H = 18.75;                       // chiều cao 1 dòng (pt) theo mẫu
+    const thin = { style:'thin' };
+    const allBorders = { top:thin, left:thin, bottom:thin, right:thin };
+    const f = (bold) => ({ name:FONT, size:14, bold: !!bold });
+
+    // Tên sheet = tên cuộc thi (Excel cấm \ / ? * [ ] : và tối đa 31 ký tự)
+    let sheetName = (contestName || '').replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/\s+/g,' ').trim().slice(0,31);
+    if(!sheetName) sheetName = 'Danh sách';
+
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet(sheetName, { views:[{ state:'frozen', ySplit:2 }] });
+
+    // ---- Khổ giấy A4 dọc, vừa khít chiều ngang, lề & căn giữa y như mẫu ----
+    const lastRow = 8 + entries.length + 4;    // dòng cuối của khối chữ ký
+    ws.pageSetup = {
+      paperSize: 9, orientation: 'portrait',
+      fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+      horizontalCentered: true,
+      margins: { left:0.196850393700787, right:0.196850393700787, top:0.393700787401575, bottom:0.393700787401575, header:0, footer:0 },
+      printArea: 'A1:D' + lastRow,
+      printTitlesRow: '7:7'                    // nhiều trang: lặp lại dòng tiêu đề bảng
+    };
+    ws.headerFooter.oddHeader = '&C&P';        // số trang ở giữa đầu trang
+
+    ws.getColumn(1).width = 13.140625;
+    ws.getColumn(2).width = 45.28515625;
+    ws.getColumn(3).width = 50.85546875;
+    ws.getColumn(4).width = 24.28515625;
+
+    // ---- Chiều cao dòng theo mẫu ----
+    [[1,21],[2,21],[3,ROW_H],[4,35.25],[5,ROW_H],[6,ROW_H],[7,50.25]].forEach(([r,h]) => { ws.getRow(r).height = h; });
+
+    // ---- Quốc hiệu / tên đơn vị ----
+    ws.mergeCells('A1:B1'); ws.mergeCells('C1:D1'); ws.mergeCells('A2:B2'); ws.mergeCells('C2:D2');
+    const head = (addr, text, bold) => { const c = ws.getCell(addr); c.value = text; c.font = f(bold); c.alignment = { horizontal:'center' }; };
+    head('A1', T.orgLine1, false);
+    head('C1', T.nationLine1, true);
+    head('A2', T.orgLine2, true);
+    head('C2', T.nationLine2, true);
+
+    // ---- Tiêu đề: tên cuộc thi nối sau "CUỘC THI:" ----
+    ws.mergeCells('A4:D5');
+    const nameUp = (contestName || '').toUpperCase();
+    const line2 = (T.titleLine2 + ' ' + nameUp).trim();
+    const titleLines = Math.max(1, Math.ceil(line2.length / 75));   // ước lượng số dòng khi tên dài
+    ws.getRow(5).height = ROW_H + (titleLines - 1) * ROW_H;
+    const tc = ws.getCell('A4');
+    tc.value = T.titleLine1 + '\n' + line2;
+    tc.font = f(true);
+    tc.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+
+    // ---- Dòng tiêu đề bảng ----
+    ['STT','Họ và tên','LINK THAM GIA','Ghi chú'].forEach((t, i) => {
+      const c = ws.getCell(7, i + 1);
+      c.value = t; c.font = f(true); c.border = allBorders;
+      c.alignment = { horizontal:'center', vertical:'middle', wrapText:true };
+    });
+
+    // ---- Dữ liệu: mỗi bài nộp 1 dòng; link dài tự xuống dòng nên tăng chiều cao tương ứng ----
+    entries.forEach((en, i) => {
+      const r = 8 + i;
+      const url = en.fileUrl || '';
+      const name = en.fullName || '';
+      const linesC = Math.max(1, Math.ceil(url.length / 38));
+      const linesB = Math.max(1, Math.ceil(name.length / 40));
+      ws.getRow(r).height = ROW_H * Math.max(linesC, linesB);
+
+      const a = ws.getCell(r, 1); a.value = en.stt;  a.font = f(false); a.border = allBorders;
+      a.alignment = { horizontal:'center', vertical:'middle' };
+      const b = ws.getCell(r, 2); b.value = name;    b.font = f(false); b.border = allBorders;
+      b.alignment = { horizontal:'left', vertical:'middle', wrapText:true };
+      const c = ws.getCell(r, 3);
+      // Dùng công thức HYPERLINK: bấm được và tự xuống dòng khi link dài (ô hyperlink thường không wrap được)
+      c.value = url ? { formula: 'HYPERLINK("' + url.replace(/"/g, '%22') + '","' + url.replace(/"/g, '%22') + '")', result: url } : '';
+      c.font = { name:FONT, size:14, color:{ argb:'FF0563C1' }, underline:true };
+      c.border = allBorders;
+      c.alignment = { horizontal:'left', vertical:'middle', wrapText:true };
+      const d = ws.getCell(r, 4); d.value = ''; d.font = f(false); d.border = allBorders;
+      d.alignment = { horizontal:'left', vertical:'middle' };
+    });
+
+    // ---- Khối chữ ký (dịch xuống theo số dòng dữ liệu) ----
+    const s0 = 8 + entries.length;             // dòng trống (ngày tháng) như mẫu
+    for(let r = s0; r <= s0 + 4; r++) ws.getRow(r).height = ROW_H;
+    ws.mergeCells('C' + s0 + ':D' + s0);
+    ws.mergeCells('C' + (s0 + 1) + ':D' + (s0 + 1));
+    ws.mergeCells('C' + (s0 + 4) + ':D' + (s0 + 4));
+    [[s0 + 1, T.signerTitle],[s0 + 4, T.signerName]].forEach(([r, t]) => {
+      const c = ws.getCell('C' + r); c.value = t; c.font = f(false); c.alignment = { horizontal:'center' };
+    });
+
+    // ---- 2 đường gạch dưới "CHI BỘ TIỂU HỌC" và "Độc lập - Tự do - Hạnh phúc" ----
+    const imgId = wb.addImage({ base64: LINE_PNG_B64, extension: 'png' });
+    // Toạ độ lấy đúng từ file mẫu (đơn vị EMU): đường 1 dưới "CHI BỘ TIỂU HỌC", đường 2 dưới "Độc lập - Tự do - Hạnh phúc"
+    const row2Emu = Math.round(21 * 12700);
+    ws.addImage(imgId, { tl:{ nativeCol:1, nativeColOff:647700,  nativeRow:1, nativeRowOff:257175 },          ext:{ width:100, height:1 } });
+    ws.addImage(imgId, { tl:{ nativeCol:2, nativeColOff:1609725, nativeRow:1, nativeRowOff:row2Emu - 19050 }, ext:{ width:224, height:1 } });
+
+    return wb.xlsx.writeBuffer();
+  }
+
+  // Nạp thư viện ExcelJS khi bấm nút lần đầu (thử cdnjs, lỗi thì chuyển sang jsDelivr)
+  function loadScript(src){
+    return new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = src; el.onload = resolve; el.onerror = () => reject(new Error('load fail: ' + src));
+      document.head.appendChild(el);
+    });
+  }
+  async function ensureExcelJS(){
+    if(window.ExcelJS) return;
+    try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'); }
+    catch(e){ await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'); }
+    if(!window.ExcelJS) throw new Error('ExcelJS not available');
+  }
+
+  exportXlsxBtn.addEventListener('click', async () => {
+    if(currentEntries.length === 0) return;
+    const oldLabel = exportXlsxBtn.textContent;
+    exportXlsxBtn.disabled = true;
+    exportXlsxBtn.textContent = 'ĐANG TẠO...';
+    try{
+      await ensureExcelJS();
+      const name = viewingContestNameEl.textContent || '';
+      const buffer = await buildExcelFromTemplate(currentEntries, name);
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safe = name.replace(/[\\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+      a.href = url;
+      a.download = 'Danh sách' + (safe ? ' - ' + safe : '') + '.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }catch(err){
+      console.error(err);
+      showEntriesMsg('Không tạo được file Excel (có thể do mạng không tải được thư viện). Vui lòng thử lại.', 'error');
+    }finally{
+      exportXlsxBtn.textContent = oldLabel;
+      exportXlsxBtn.disabled = currentEntries.length === 0;
+    }
   });
 </script>
 </body>
