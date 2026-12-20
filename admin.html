@@ -130,6 +130,19 @@
   .editing-banner{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; padding:10px 14px; font-size:13px; background:var(--gold-soft); border:1px solid var(--gold); border-left:4px solid var(--red); border-radius:10px; color:var(--red-deep); }
   .editing-banner button{ font-family:inherit; font-size:12px; font-weight:600; background:#fff; border:1px solid var(--red); color:var(--red-dark); border-radius:7px; padding:5px 10px; cursor:pointer; }
   .editing-banner button:hover{ background:var(--red); color:#fff; }
+  .row-actions button.list-btn:hover{ border-color:var(--gold-dark); color:var(--red-dark); background:var(--gold-soft); }
+  .lock-badge{ display:inline-block; margin-left:6px; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--gold-soft); color:#8A6100; white-space:nowrap; }
+  .switch-row{ display:flex; align-items:flex-start; gap:12px; padding:12px 14px; border:1.5px solid var(--line); border-radius:12px; background:#fff; margin-bottom:12px; }
+  .switch-row label.sw{ position:relative; flex:none; width:46px; height:26px; margin-top:2px; }
+  .switch-row input{ opacity:0; width:0; height:0; position:absolute; }
+  .switch-row .slider{ position:absolute; inset:0; background:#CBBFB8; border-radius:999px; cursor:pointer; transition:.2s; }
+  .switch-row .slider::before{ content:""; position:absolute; left:3px; top:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .switch-row input:checked + .slider{ background:#1E7B3A; }
+  .switch-row input:checked + .slider::before{ transform:translateX(20px); }
+  .switch-text b{ display:block; font-size:14px; color:var(--ink); }
+  .switch-text span{ font-size:12.5px; color:var(--ink-soft); }
+  textarea#allowedText{ width:100%; min-height:180px; padding:12px 14px; font-family:inherit; font-size:14px; border:1.5px solid var(--line); border-radius:10px; resize:vertical; line-height:1.5; }
+  textarea#allowedText:focus{ outline:none; border-color:var(--red); }
   .active-contest-note{ font-size:13px; margin-bottom:12px; padding:9px 12px; border-radius:8px; background:#FFF1EE; color:var(--ink-soft); border:1px solid #F3D3D0; }
   .active-contest-note b{ color:var(--red-dark); }
   .logout-link{ display:block; width:100%; margin-top:26px; padding:10px; background:none; border:none; font-family:inherit; font-size:13px; font-weight:600; color:var(--ink-soft); cursor:pointer; text-align:center; border-radius:8px; }
@@ -396,6 +409,35 @@
 
   <hr class="divider">
 
+  <div class="section-title">Danh sách người được phép nộp bài</div>
+  <div class="section-sub" id="allowedSectionSub">Bấm "Danh sách" ở 1 cuộc thi trong danh sách phía trên để quản lý tại đây.</div>
+
+  <div id="allowedPanel" style="display:none">
+    <div class="active-contest-note">Đang quản lý danh sách của: <b id="allowedContestName"></b></div>
+
+    <div class="switch-row">
+      <label class="sw"><input type="checkbox" id="restrictToggle"><span class="slider"></span></label>
+      <div class="switch-text">
+        <b id="restrictTitle">Chỉ người có tên trong danh sách mới được nộp bài</b>
+        <span id="restrictDesc">Tắt: ai cũng nộp được. Bật: chỉ họ tên có trong danh sách bên dưới mới nộp được.</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="allowedText">Danh sách họ và tên (mỗi dòng 1 người — có thể dán từ Excel)</label>
+      <textarea id="allowedText" placeholder="Nguyễn Văn A&#10;Trần Thị B&#10;Lê Văn C"></textarea>
+      <div class="hint" id="allowedCount"></div>
+    </div>
+
+    <button class="btn" id="saveAllowedBtn">
+      <span class="spinner"></span>
+      <span id="saveAllowedLabel">LƯU DANH SÁCH</span>
+    </button>
+    <div class="msg" id="allowedMsg"></div>
+  </div>
+
+  <hr class="divider">
+
   <div class="section-title">Danh sách bài dự thi</div>
   <div class="section-sub" id="entriesSectionSub">Bấm "Bài nộp" ở 1 cuộc thi trong danh sách phía trên để xem tại đây.</div>
   <div class="active-contest-note" id="activeContestNote" style="display:none">Đang xem bài nộp của: <b id="viewingContestName"></b></div>
@@ -596,6 +638,7 @@
     exitEditMode();
     allContests = [];
     viewingContestId = '';
+    if(typeof resetAllowedPanel === 'function') resetAllowedPanel();
     activeContestNote.style.display = 'none';
     loadEntriesBtn.disabled = true;
   });
@@ -639,13 +682,14 @@
         : 'Chưa đặt thời gian';
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="cname">${escapeHtml(c.contestName)}</td>
+        <td class="cname">${escapeHtml(c.contestName)}${c.restricted ? ' <span class="lock-badge" title="Chỉ người trong danh sách được nộp">🔒 Giới hạn DS</span>' : ''}</td>
         <td><span class="badge badge-${st.key}">${st.label}</span></td>
         <td class="cdate">${dateRange}</td>
         <td>
           <div class="row-actions">
             <button class="edit-btn" data-id="${c.id}">Sửa</button>
             <button class="view-btn" data-id="${c.id}">Bài nộp</button>
+            <button class="list-btn" data-id="${c.id}">Danh sách</button>
             <button class="delete-btn" data-id="${c.id}" data-name="${escapeHtml(c.contestName)}">Xoá</button>
           </div>
         </td>
@@ -657,9 +701,11 @@
   contestsBody.addEventListener('click', (e) => {
     const editBtn = e.target.closest('.edit-btn');
     const viewBtn = e.target.closest('.view-btn');
+    const listBtn = e.target.closest('.list-btn');
     const deleteBtn = e.target.closest('.delete-btn');
     if(editBtn) enterEditMode(editBtn.dataset.id);
     if(viewBtn) selectContestForEntries(viewBtn.dataset.id);
+    if(listBtn) selectContestForAllowed(listBtn.dataset.id);
     if(deleteBtn) handleDeleteContest(deleteBtn.dataset.id, deleteBtn.dataset.name);
   });
 
@@ -684,6 +730,7 @@
         if(editingContestId === id) exitEditMode();
         if(viewingContestId === id){
           viewingContestId = '';
+          if(allowedContestId === id) resetAllowedPanel();
           activeContestNote.style.display = 'none';
           entriesSectionSub.style.display = 'block';
           entriesWrap.style.display = 'none';
@@ -833,6 +880,132 @@
       newContestBtn.disabled = false;
       newContestBtn.classList.remove('loading');
       newContestLabel.textContent = NEW_CONTEST_LABEL_DEFAULT;
+    }
+  });
+
+
+  // ---------------------- Danh sách người được phép nộp bài ----------------------
+  const allowedPanel = document.getElementById('allowedPanel');
+  const allowedSectionSub = document.getElementById('allowedSectionSub');
+  const allowedContestName = document.getElementById('allowedContestName');
+  const restrictToggle = document.getElementById('restrictToggle');
+  const allowedText = document.getElementById('allowedText');
+  const allowedCount = document.getElementById('allowedCount');
+  const saveAllowedBtn = document.getElementById('saveAllowedBtn');
+  const saveAllowedLabel = document.getElementById('saveAllowedLabel');
+  const allowedMsg = document.getElementById('allowedMsg');
+  let allowedContestId = '';
+  function resetAllowedPanel(){
+    allowedContestId = '';
+    allowedPanel.style.display = 'none';
+    allowedSectionSub.style.display = '';
+    allowedText.value = '';
+  }
+
+  function showAllowedMsg(text, type){
+    allowedMsg.textContent = text;
+    allowedMsg.className = `msg ${type}`;
+    allowedMsg.style.display = 'block';
+  }
+  function parseAllowedNames(){
+    const seen = new Set(); const out = [];
+    allowedText.value.split(/\r?\n/).forEach(line => {
+      const n = line.replace(/\s+/g, ' ').trim();
+      const k = n.normalize('NFC').toLowerCase();
+      if(n && !seen.has(k)){ seen.add(k); out.push(n); }
+    });
+    return out;
+  }
+  function updateAllowedCount(){
+    const n = parseAllowedNames().length;
+    allowedCount.textContent = `${n} người trong danh sách`;
+    if(restrictToggle.checked && n === 0){
+      allowedCount.textContent += ' — ⚠ đang bật giới hạn nhưng danh sách trống, sẽ không ai nộp được.';
+    }
+  }
+  allowedText.addEventListener('input', updateAllowedCount);
+
+  async function selectContestForAllowed(id){
+    const c = allContests.find(x => x.id === id);
+    if(!c) return;
+    allowedContestId = id;
+    allowedContestName.textContent = c.contestName;
+    allowedSectionSub.style.display = 'none';
+    allowedPanel.style.display = 'block';
+    allowedMsg.style.display = 'none';
+    allowedText.value = '';
+    allowedText.disabled = true; restrictToggle.disabled = true;
+    allowedCount.textContent = 'Đang tải danh sách...';
+    allowedPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try{
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'getAllowedList', password: password.value, contestId: id })
+      });
+      const data = await res.json();
+      if(data.status !== 'success'){ showAllowedMsg(data.message || 'Không tải được danh sách.', 'error'); return; }
+      restrictToggle.checked = !!data.restricted;
+      allowedText.value = (data.names || []).join('\n');
+      updateAllowedCount();
+    }catch(err){
+      console.error(err);
+      showAllowedMsg('Có lỗi khi tải danh sách.', 'error');
+    }finally{
+      allowedText.disabled = false; restrictToggle.disabled = false;
+    }
+  }
+
+  restrictToggle.addEventListener('change', async () => {
+    if(!allowedContestId) return;
+    const enabled = restrictToggle.checked;
+    restrictToggle.disabled = true;
+    try{
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'setRestrict', password: password.value, contestId: allowedContestId, enabled })
+      });
+      const data = await res.json();
+      if(data.status !== 'success'){
+        restrictToggle.checked = !enabled;
+        showAllowedMsg(data.message || 'Không đổi được chế độ.', 'error');
+        return;
+      }
+      const c = allContests.find(x => x.id === allowedContestId);
+      if(c) c.restricted = enabled;
+      renderContestsList();
+      updateAllowedCount();
+      showAllowedMsg(enabled ? 'Đã BẬT: chỉ người có tên trong danh sách mới nộp được.' : 'Đã TẮT: ai cũng nộp bài được.', 'success');
+    }catch(err){
+      console.error(err);
+      restrictToggle.checked = !enabled;
+      showAllowedMsg('Có lỗi khi đổi chế độ. Vui lòng thử lại.', 'error');
+    }finally{
+      restrictToggle.disabled = false;
+    }
+  });
+
+  saveAllowedBtn.addEventListener('click', async () => {
+    if(!allowedContestId) return;
+    const names = parseAllowedNames();
+    saveAllowedBtn.disabled = true; saveAllowedBtn.classList.add('loading');
+    saveAllowedLabel.textContent = 'ĐANG LƯU...';
+    try{
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'setAllowedList', password: password.value, contestId: allowedContestId, names })
+      });
+      const data = await res.json();
+      if(data.status !== 'success'){ showAllowedMsg(data.message || 'Không lưu được danh sách.', 'error'); return; }
+      showAllowedMsg(`Đã lưu danh sách: ${data.count} người.`, 'success');
+    }catch(err){
+      console.error(err);
+      showAllowedMsg('Có lỗi khi lưu danh sách. Vui lòng thử lại.', 'error');
+    }finally{
+      saveAllowedBtn.disabled = false; saveAllowedBtn.classList.remove('loading');
+      saveAllowedLabel.textContent = 'LƯU DANH SÁCH';
     }
   });
 
