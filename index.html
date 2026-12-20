@@ -445,6 +445,18 @@
     .foot-star{ width:28px; height:28px; }
     .foot-star svg{ width:14px; height:14px; }
   }
+  /* ====================== XEM LẠI BÀI ĐÃ NỘP (nút con mắt) ====================== */
+  .entry-row .ename{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .eye-btn{ flex:none; width:34px; height:34px; border-radius:50%; border:1.5px solid var(--line); background:#fff; color:var(--red);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; transition:.15s; padding:0; }
+  .eye-btn:hover{ background:var(--red); color:#fff; border-color:var(--red); transform:scale(1.06); }
+  .eye-btn svg{ width:18px; height:18px; }
+  .view-card{ max-width:760px; text-align:left; max-height:92vh; overflow-y:auto; }
+  .view-card h2{ text-align:center; }
+  .view-frame{ width:100%; height:min(62vh,520px); border:1px solid var(--line); border-radius:10px; background:#faf5f0; }
+  .view-meta{ font-size:13px; color:var(--ink-soft); margin:0 0 10px; text-align:center; }
+  .view-actions{ display:flex; gap:10px; margin-top:12px; }
+  .view-actions .btn, .view-actions a.btn{ flex:1; text-align:center; text-decoration:none; }
 </style>
 </head>
 <body>
@@ -604,6 +616,19 @@
     <h2>Bạn đã nộp bài rồi</h2>
     <p id="modalText">Bạn đã nộp bài trước đó rồi. Mỗi người chỉ được nộp 1 bài dự thi.</p>
     <button class="btn" id="modalCloseBtn">ĐÃ HIỂU</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="viewModal">
+  <div class="modal-card view-card">
+    <div class="modal-icon">👁</div>
+    <h2 id="viewTitle">Bài đã nộp</h2>
+    <p class="view-meta" id="viewMeta"></p>
+    <iframe class="view-frame" id="viewFrame" title="Bài đã nộp" allow="autoplay"></iframe>
+    <div class="view-actions">
+      <a class="btn btn-secondary" id="viewOpenLink" target="_blank" rel="noopener">MỞ TRONG TAB MỚI</a>
+      <button class="btn" id="viewCloseBtn">ĐÓNG</button>
+    </div>
   </div>
 </div>
 
@@ -1024,6 +1049,33 @@
     }
   });
 
+
+  // ============================================================
+  //  NÚT CON MẮT: ai cũng xem được bài đã nộp
+  // ============================================================
+  const viewModal = document.getElementById('viewModal');
+  const viewTitle = document.getElementById('viewTitle');
+  const viewMeta = document.getElementById('viewMeta');
+  const viewFrame = document.getElementById('viewFrame');
+  const viewOpenLink = document.getElementById('viewOpenLink');
+
+  function closeViewModal(){
+    viewModal.classList.remove('show');
+    viewFrame.src = 'about:blank'; // dừng video/âm thanh đang phát
+  }
+  document.getElementById('viewCloseBtn').addEventListener('click', closeViewModal);
+  viewModal.addEventListener('click', (e) => { if(e.target === viewModal) closeViewModal(); });
+
+  function openViewModal(contestName, entry){
+    viewTitle.textContent = entry.name;
+    viewMeta.textContent = (contestName || '') + (entry.submittedAt ? ' · Nộp lúc ' + formatVN(entry.submittedAt) : '');
+    viewFrame.src = entry.fileId ? `https://drive.google.com/file/d/${entry.fileId}/preview` : entry.fileUrl;
+    viewOpenLink.href = entry.fileUrl;
+    viewModal.classList.add('show');
+  }
+
+  const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+
   // ============================================================
   //  TAB "XEM KẾT QUẢ" — chọn năm rồi xem danh sách người đã nộp bài
   //  của từng cuộc thi trong năm đó. Năm hiện tại luôn tự động nổi
@@ -1195,9 +1247,17 @@
         entriesListEl.innerHTML = '<div class="entry-empty">Chưa có bài dự thi nào.</div>';
         return;
       }
-      entriesListEl.innerHTML = names.map((n, i) => `
-        <div class="entry-row"><span class="idx">${i + 1}</span><span>${escapeHtml(n)}</span></div>
+      const entries = data.entries || names.map(n => ({ name: n }));
+      entriesListEl.innerHTML = entries.map((en, i) => `
+        <div class="entry-row">
+          <span class="idx">${i + 1}</span>
+          <span class="ename">${escapeHtml(en.name)}</span>
+          ${en.fileUrl ? `<button type="button" class="eye-btn" data-i="${i}" title="Xem bài đã nộp" aria-label="Xem bài đã nộp của ${escapeHtml(en.name)}">${EYE_SVG}</button>` : ''}
+        </div>
       `).join('');
+      entriesListEl.querySelectorAll('.eye-btn').forEach(btn => {
+        btn.addEventListener('click', () => openViewModal(data.contestName, entries[parseInt(btn.dataset.i, 10)]));
+      });
     }catch(err){
       console.error('Không tải được danh sách người tham gia:', err);
       entriesCountEl.textContent = 'Có lỗi khi tải danh sách. Vui lòng thử lại.';
